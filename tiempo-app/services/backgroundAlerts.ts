@@ -1,5 +1,5 @@
 import * as TaskManager from "expo-task-manager";
-import * as BackgroundFetch from "expo-background-fetch";
+import * as BackgroundTask from "expo-background-task";
 import { getWeather } from "@/services/openmeteo";
 import { generateAlerts } from "@/services/alerts";
 import { configureAEMET, getAEMETAlerts, isAEMETConfigured } from "@/services/aemet";
@@ -26,13 +26,17 @@ const BACKGROUND_TASK = "background-alerts";
 const RAIN_SOON_GAP = 6 * 60 * 60 * 1000;
 const SUMMARY_HOUR = 8;
 
-function loadAlertStates(): AlertState[] {
+function safeParseJson<T>(raw: string | undefined): T | null {
+  if (!raw) return null;
   try {
-    const json = storage.getString("alertStates");
-    return json ? (JSON.parse(json) as AlertState[]) : [];
+    return JSON.parse(raw) as T;
   } catch {
-    return [];
+    return null;
   }
+}
+
+function loadAlertStates(): AlertState[] {
+  return safeParseJson<AlertState[]>(storage.getString("alertStates")) ?? [];
 }
 
 // Identificador estable por aviso: la subida de nivel y el fin sustituyen a la
@@ -56,14 +60,15 @@ function localDateKey(d: Date): string {
 
 TaskManager.defineTask(BACKGROUND_TASK, async () => {
   try {
-    const citiesJson = storage.getString("cities");
-    const settingsJson = storage.getString("settings");
-    if (!citiesJson || !settingsJson) return BackgroundFetch.BackgroundFetchResult.NoData;
+    const cities = safeParseJson<City[]>(storage.getString("cities"));
+    const settings = safeParseJson<AppSettings>(storage.getString("settings"));
+    if (!cities || !Array.isArray(cities) || !settings) {
+      return BackgroundTask.BackgroundTaskResult.Success;
+    }
 
-    const cities: City[] = JSON.parse(citiesJson);
-    const settings: AppSettings = JSON.parse(settingsJson);
-
-    if (!settings.notifications.enabled) return BackgroundFetch.BackgroundFetchResult.NoData;
+    if (!settings.notifications?.enabled) {
+      return BackgroundTask.BackgroundTaskResult.Success;
+    }
 
     if (settings.aemetApiKey) {
       configureAEMET(settings.aemetApiKey);
@@ -74,10 +79,8 @@ TaskManager.defineTask(BACKGROUND_TASK, async () => {
     let states = loadAlertStates();
     const checkedCities = cities.slice(0, 3);
 
-    const activeCityJson = storage.getString("activeCity");
-    const activeCityId: string | undefined = activeCityJson
-      ? (JSON.parse(activeCityJson) as City).id
-      : undefined;
+    const activeCity = safeParseJson<City>(storage.getString("activeCity"));
+    const activeCityId = activeCity?.id;
 
     for (const city of checkedCities) {
       try {
@@ -193,16 +196,14 @@ TaskManager.defineTask(BACKGROUND_TASK, async () => {
       storage.set("lastAlertCheck", Date.now());
     }
     if (totalActive > 0) {
-      await setBadgeCount(totalActive);
+      await setBadgeCount(totalActive).catch(() => {});
     } else {
-      await setBadgeCount(0);
+      await setBadgeCount(0).catch(() => {});
     }
 
-    return newAlerts > 0
-      ? BackgroundFetch.BackgroundFetchResult.NewData
-      : BackgroundFetch.BackgroundFetchResult.NoData;
+    return BackgroundTask.BackgroundTaskResult.Success;
   } catch {
-    return BackgroundFetch.BackgroundFetchResult.Failed;
+    return BackgroundTask.BackgroundTaskResult.Failed;
   }
 });
 
@@ -212,13 +213,17 @@ function severityOrder(s: WeatherAlert["severity"]): number {
 
 export async function registerBackgroundFetch(): Promise<boolean> {
   try {
+    const status = await BackgroundTask.getStatusAsync();
+    if (status === BackgroundTask.BackgroundTaskStatus.Restricted) {
+      return false;
+    }
+
     const isRegistered = await TaskManager.isTaskRegisteredAsync(BACKGROUND_TASK);
     if (isRegistered) return true;
 
-    await BackgroundFetch.registerTaskAsync(BACKGROUND_TASK, {
-      minimumInterval: 30 * 60,
-      stopOnTerminate: false,
-      startOnBoot: true,
+    // En expo-background-task (WorkManager), minimumInterval va en minutos (mínimo 15).
+    await BackgroundTask.registerTaskAsync(BACKGROUND_TASK, {
+      minimumInterval: 30,
     });
 
     return true;
@@ -231,7 +236,7 @@ export async function unregisterBackgroundFetch(): Promise<void> {
   try {
     const isRegistered = await TaskManager.isTaskRegisteredAsync(BACKGROUND_TASK);
     if (isRegistered) {
-      await BackgroundFetch.unregisterTaskAsync(BACKGROUND_TASK);
+      await BackgroundTask.unregisterTaskAsync(BACKGROUND_TASK);
     }
   } catch {
     // ignore

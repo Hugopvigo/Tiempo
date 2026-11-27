@@ -1,6 +1,6 @@
 {
   "name": "tiempo-app",
-  "version": "4.8.1",
+  "version": "4.9.0",
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
@@ -18,7 +18,7 @@
     "@react-native-community/slider": "^5.2.0",
     "@tanstack/react-query": "^5.100.6",
     "expo": "~54.0.34",
-    "expo-background-fetch": "~14.0.9",
+    "expo-background-task": "~1.0.10",
     "expo-constants": "~18.0.13",
     "expo-linear-gradient": "~15.0.8",
     "expo-linking": "~8.0.12",
