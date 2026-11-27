@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from "react";
-import { Dimensions } from "react-native";
+import { memo, useEffect, useMemo, useRef } from "react";
+import { useWindowDimensions } from "react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -9,10 +9,9 @@ import Animated, {
   withDelay,
   Easing,
   cancelAnimation,
+  useReducedMotion,
 } from "react-native-reanimated";
 import type { WeatherCondition } from "@/types/weather";
-
-const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get("window");
 
 interface WeatherParticlesProps {
   condition: WeatherCondition;
@@ -54,9 +53,10 @@ interface RainDropProps {
   duration: number;
   isDark: boolean;
   isStorm: boolean;
+  screenHeight: number;
 }
 
-function RainDrop({ x, delay, duration, isDark, isStorm }: RainDropProps) {
+function RainDrop({ x, delay, duration, isDark, isStorm, screenHeight }: RainDropProps) {
   const translateY = useSharedValue(-20);
   const opacity = useSharedValue(0);
 
@@ -72,7 +72,7 @@ function RainDrop({ x, delay, duration, isDark, isStorm }: RainDropProps) {
     translateY.value = withDelay(
       delay,
       withRepeat(
-        withTiming(SCREEN_HEIGHT + 40, { duration, easing: Easing.linear }),
+        withTiming(screenHeight + 40, { duration, easing: Easing.linear }),
         -1,
         false
       )
@@ -93,7 +93,7 @@ function RainDrop({ x, delay, duration, isDark, isStorm }: RainDropProps) {
       cancelAnimation(translateY);
       cancelAnimation(opacity);
     };
-  }, [delay, duration]);
+  }, [delay, duration, screenHeight]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [
@@ -127,9 +127,10 @@ interface SnowFlakeProps {
   duration: number;
   size: number;
   isDark: boolean;
+  screenHeight: number;
 }
 
-function SnowFlake({ x, delay, duration, size, isDark }: SnowFlakeProps) {
+function SnowFlake({ x, delay, duration, size, isDark, screenHeight }: SnowFlakeProps) {
   const translateY = useSharedValue(-10);
   const translateX = useSharedValue(0);
   const opacity = useSharedValue(0);
@@ -142,7 +143,7 @@ function SnowFlake({ x, delay, duration, size, isDark }: SnowFlakeProps) {
     translateY.value = withDelay(
       delay,
       withRepeat(
-        withTiming(SCREEN_HEIGHT + 20, { duration, easing: Easing.linear }),
+        withTiming(screenHeight + 20, { duration, easing: Easing.linear }),
         -1,
         false
       )
@@ -177,7 +178,7 @@ function SnowFlake({ x, delay, duration, size, isDark }: SnowFlakeProps) {
       cancelAnimation(translateX);
       cancelAnimation(opacity);
     };
-  }, [delay, duration]);
+  }, [delay, duration, screenHeight]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [
@@ -211,9 +212,11 @@ interface FogPuffProps {
   duration: number;
   size: number;
   isDark: boolean;
+  screenWidth: number;
+  screenHeight: number;
 }
 
-function FogPuff({ x, delay, duration, size, isDark }: FogPuffProps) {
+function FogPuff({ x, delay, duration, size, isDark, screenWidth, screenHeight }: FogPuffProps) {
   const translateX = useSharedValue(-size);
   const opacity = useSharedValue(0);
 
@@ -223,7 +226,7 @@ function FogPuff({ x, delay, duration, size, isDark }: FogPuffProps) {
     translateX.value = withDelay(
       delay,
       withRepeat(
-        withTiming(SCREEN_WIDTH + size, { duration, easing: Easing.linear }),
+        withTiming(screenWidth + size, { duration, easing: Easing.linear }),
         -1,
         false
       )
@@ -244,7 +247,7 @@ function FogPuff({ x, delay, duration, size, isDark }: FogPuffProps) {
       cancelAnimation(translateX);
       cancelAnimation(opacity);
     };
-  }, [delay, duration]);
+  }, [delay, duration, screenWidth, size]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }],
@@ -257,7 +260,7 @@ function FogPuff({ x, delay, duration, size, isDark }: FogPuffProps) {
         {
           position: "absolute",
           left: -size,
-          top: SCREEN_HEIGHT * 0.15 + (x % 3) * (SCREEN_HEIGHT * 0.25),
+          top: screenHeight * 0.15 + (x % 3) * (screenHeight * 0.25),
           width: size,
           height: size * 0.5,
           backgroundColor: fogColor,
@@ -326,9 +329,10 @@ interface CloudPuffProps {
   size: number;
   color: string;
   topOffset: number;
+  screenWidth: number;
 }
 
-function CloudPuff({ x, delay, duration, size, color, topOffset }: CloudPuffProps) {
+function CloudPuff({ x, delay, duration, size, color, topOffset, screenWidth }: CloudPuffProps) {
   const translateX = useSharedValue(-size);
   const opacity = useSharedValue(0);
 
@@ -336,7 +340,7 @@ function CloudPuff({ x, delay, duration, size, color, topOffset }: CloudPuffProp
     translateX.value = withDelay(
       delay,
       withRepeat(
-        withTiming(SCREEN_WIDTH + size, { duration, easing: Easing.linear }),
+        withTiming(screenWidth + size, { duration, easing: Easing.linear }),
         -1,
         false
       )
@@ -357,7 +361,7 @@ function CloudPuff({ x, delay, duration, size, color, topOffset }: CloudPuffProp
       cancelAnimation(translateX);
       cancelAnimation(opacity);
     };
-  }, [delay, duration]);
+  }, [delay, duration, screenWidth, size]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }],
@@ -443,29 +447,31 @@ function seededRandom(seed: number) {
   return x - Math.floor(x);
 }
 
-export function WeatherParticles({ condition, isDark }: WeatherParticlesProps) {
+export const WeatherParticles = memo(function WeatherParticles({ condition, isDark }: WeatherParticlesProps) {
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const reducedMotion = useReducedMotion();
   const config = useMemo(() => getParticleConfig(condition), [condition]);
   const isStorm = condition === "storm";
   const containerOpacity = useSharedValue(0);
   const prevType = useRef(config.type);
 
   useEffect(() => {
-    if (config.type !== "none") {
+    if (!reducedMotion && config.type !== "none") {
       containerOpacity.value = withTiming(1, { duration: 500, easing: Easing.out(Easing.ease) });
     } else {
       containerOpacity.value = withTiming(0, { duration: 300 });
     }
     prevType.current = config.type;
-  }, [config.type]);
+  }, [config.type, reducedMotion]);
 
   const particles = useMemo(() => {
-    if (config.type === "none") return null;
+    if (reducedMotion || config.type === "none") return null;
 
     const items: React.ReactNode[] = [];
 
     if (config.type === "rain") {
       for (let i = 0; i < config.count; i++) {
-        const x = seededRandom(i * 7 + 1) * SCREEN_WIDTH;
+        const x = seededRandom(i * 7 + 1) * screenWidth;
         const delay = seededRandom(i * 13 + 3) * 2000;
         const duration = 600 + seededRandom(i * 17 + 5) * 400;
         items.push(
@@ -476,6 +482,7 @@ export function WeatherParticles({ condition, isDark }: WeatherParticlesProps) {
             duration={duration}
             isDark={isDark}
             isStorm={isStorm}
+            screenHeight={screenHeight}
           />
         );
       }
@@ -483,7 +490,7 @@ export function WeatherParticles({ condition, isDark }: WeatherParticlesProps) {
 
     if (config.type === "snow") {
       for (let i = 0; i < config.count; i++) {
-        const x = seededRandom(i * 11 + 2) * SCREEN_WIDTH;
+        const x = seededRandom(i * 11 + 2) * screenWidth;
         const delay = seededRandom(i * 19 + 7) * 4000;
         const duration = 4000 + seededRandom(i * 23 + 11) * 4000;
         const size = 3 + seededRandom(i * 29 + 13) * 4;
@@ -495,6 +502,7 @@ export function WeatherParticles({ condition, isDark }: WeatherParticlesProps) {
             duration={duration}
             size={size}
             isDark={isDark}
+            screenHeight={screenHeight}
           />
         );
       }
@@ -502,7 +510,7 @@ export function WeatherParticles({ condition, isDark }: WeatherParticlesProps) {
 
     if (config.type === "fog") {
       for (let i = 0; i < config.count; i++) {
-        const x = seededRandom(i * 31 + 17) * SCREEN_WIDTH * 0.5;
+        const x = seededRandom(i * 31 + 17) * screenWidth * 0.5;
         const delay = seededRandom(i * 37 + 23) * 8000;
         const duration = 12000 + seededRandom(i * 41 + 29) * 8000;
         const size = 200 + seededRandom(i * 43 + 31) * 200;
@@ -514,6 +522,8 @@ export function WeatherParticles({ condition, isDark }: WeatherParticlesProps) {
             duration={duration}
             size={size}
             isDark={isDark}
+            screenWidth={screenWidth}
+            screenHeight={screenHeight}
           />
         );
       }
@@ -522,8 +532,8 @@ export function WeatherParticles({ condition, isDark }: WeatherParticlesProps) {
     if (config.type === "sparkle") {
       const isNight = condition === "night_clear";
       for (let i = 0; i < config.count; i++) {
-        const x = seededRandom(i * 47 + 3) * SCREEN_WIDTH;
-        const y = seededRandom(i * 53 + 7) * SCREEN_HEIGHT * 0.6;
+        const x = seededRandom(i * 47 + 3) * screenWidth;
+        const y = seededRandom(i * 53 + 7) * screenHeight * 0.6;
         const delay = seededRandom(i * 59 + 11) * 3000;
         const duration = 2000 + seededRandom(i * 61 + 13) * 3000;
         const size = isNight ? 2 : 3 + seededRandom(i * 67 + 17) * 2;
@@ -550,11 +560,11 @@ export function WeatherParticles({ condition, isDark }: WeatherParticlesProps) {
       const isNight = condition === "night_cloudy";
       const isOvercast = condition === "cloudy";
       for (let i = 0; i < config.count; i++) {
-        const x = seededRandom(i * 73 + 5) * SCREEN_WIDTH * 0.4;
+        const x = seededRandom(i * 73 + 5) * screenWidth * 0.4;
         const delay = seededRandom(i * 79 + 9) * 6000;
         const duration = 15000 + seededRandom(i * 83 + 13) * 10000;
         const size = 180 + seededRandom(i * 89 + 17) * 180;
-        const topOffset = SCREEN_HEIGHT * (0.05 + seededRandom(i * 97 + 21) * 0.15);
+        const topOffset = screenHeight * (0.05 + seededRandom(i * 97 + 21) * 0.15);
         let color: string;
         if (isNight) {
           color = isDark ? "rgba(30,40,60,0.25)" : "rgba(60,70,90,0.2)";
@@ -572,17 +582,20 @@ export function WeatherParticles({ condition, isDark }: WeatherParticlesProps) {
             size={size}
             color={color}
             topOffset={topOffset}
+            screenWidth={screenWidth}
           />
         );
       }
     }
 
     return items;
-  }, [config, isDark, isStorm, condition]);
+  }, [config, isDark, isStorm, condition, reducedMotion, screenWidth, screenHeight]);
 
   const containerAnimatedStyle = useAnimatedStyle(() => ({
     opacity: containerOpacity.value,
   }));
+
+  if (reducedMotion) return null;
 
   return (
     <Animated.View
@@ -603,4 +616,4 @@ export function WeatherParticles({ condition, isDark }: WeatherParticlesProps) {
       <LightningFlash active={isStorm} />
     </Animated.View>
   );
-}
+});
