@@ -12,8 +12,13 @@ import { View, Text, TouchableOpacity } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { configureAEMET } from "@/services/aemet";
 import { useSettingsStore, backfillCityProvinces } from "@/stores/cityStore";
-import { registerBackgroundFetch } from "@/services/backgroundAlerts";
-import { setupNotificationChannel } from "@/services/notifications";
+import { registerBackgroundFetch, unregisterBackgroundFetch } from "@/services/backgroundAlerts";
+import {
+  setupNotificationChannel,
+  requestNotificationPermissions,
+  cancelAllAlertNotifications,
+  setBadgeCount,
+} from "@/services/notifications";
 
 // Registra el widget task handler para Android al nivel de módulo,
 // antes de cualquier render, para que Android pueda dispararlo en frío.
@@ -21,7 +26,7 @@ if (Platform.OS === "android") {
   require("@/widgets/widgetTaskHandler");
 }
 
-class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+class ErrorBoundary extends Component<{ children: ReactNode; isDark: boolean }, { hasError: boolean }> {
   state = { hasError: false };
   static getDerivedStateFromError() { return { hasError: true }; }
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -29,18 +34,21 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
   }
   render() {
     if (this.state.hasError) {
+      const bg = this.props.isDark ? screenBackground.dark : screenBackground.light;
+      const fg = this.props.isDark ? "#FFFFFF" : "#1C1C1E";
+      const sub = this.props.isDark ? "rgba(255,255,255,0.65)" : "rgba(0,0,0,0.55)";
       return (
-        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: bg }}>
           <Text style={{ fontSize: 48, marginBottom: 8 }}>⚠️</Text>
-          <Text style={{ fontSize: 18, fontWeight: "600", textAlign: "center" }}>Algo salió mal</Text>
-          <Text style={{ fontSize: 14, marginTop: 8, textAlign: "center", color: "#888" }}>
+          <Text style={{ fontSize: 18, fontWeight: "600", textAlign: "center", color: fg }}>Algo salió mal</Text>
+          <Text style={{ fontSize: 14, marginTop: 8, textAlign: "center", color: sub }}>
             La app se ha recuperado del error
           </Text>
           <TouchableOpacity
             onPress={() => this.setState({ hasError: false })}
             style={{ marginTop: 16, paddingHorizontal: 20, paddingVertical: 10, backgroundColor: "#007AFF", borderRadius: 20 }}
           >
-            <Text style={{ color: "#FFF", fontWeight: "500" }}>Reintentar</Text>
+            <Text style={{ color: "#FFF", fontWeight: "600" }}>Reintentar</Text>
           </TouchableOpacity>
         </View>
       );
@@ -65,13 +73,20 @@ export default function RootLayout() {
     backfillCityProvinces().catch(() => {});
   }, []);
 
-  // Asegura canal y tarea en background en cada arranque; si solo se hiciera
-  // al activar el toggle en ajustes, una tarea desregistrada por el sistema
-  // dejaría de comprobar alertas hasta volver a tocar el toggle.
+  // Asegura canal y tarea en background en un único punto al arrancar o cambiar el toggle;
+  // evita llamadas duplicadas entre el layout raíz y HomeScreen.
   useEffect(() => {
+    setupNotificationChannel().catch(() => {});
     if (settings.notifications.enabled) {
-      setupNotificationChannel();
-      registerBackgroundFetch();
+      requestNotificationPermissions()
+        .then((granted) => {
+          if (granted) return registerBackgroundFetch();
+        })
+        .catch(() => {});
+    } else {
+      unregisterBackgroundFetch().catch(() => {});
+      cancelAllAlertNotifications().catch(() => {});
+      setBadgeCount(0).catch(() => {});
     }
   }, [settings.notifications.enabled]);
   // Tocar una notificación abre lo que anuncia: el detalle del aviso o inicio.
@@ -94,6 +109,7 @@ export default function RootLayout() {
           retry: 1,
           refetchOnWindowFocus: false,
           staleTime: 5 * 60 * 1000,
+          gcTime: 30 * 60 * 1000,
         },
       },
     })
@@ -103,8 +119,8 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider isDark={isDark}>
-        <ErrorBoundary>
-          <StatusBar style={isDark ? "light" : "dark"} />
+        <ErrorBoundary isDark={isDark}>
+          <StatusBar style={isDark ? "light" : "dark"} translucent backgroundColor="transparent" />
           <Stack
           screenOptions={{
             headerShown: false,
