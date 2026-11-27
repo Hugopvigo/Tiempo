@@ -2,8 +2,8 @@
   "expo": {
     "name": "Tiempo",
     "slug": "tiempo-app",
-    "version": "4.8.1",
-    "orientation": "portrait",
+    "version": "4.9.0",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -24,13 +24,20 @@
       "package": "com.hugopvigo.tiempo",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
+        "monochromeImage": "./assets/monochrome-icon.png",
         "backgroundColor": "#000000"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": true,
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.POST_NOTIFICATIONS"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
       ]
     },
     "web": {
@@ -174,6 +181,6 @@
       }
     },
     "owner": "hugopvigo",
-    "runtimeVersion": "4.6.1"
+    "runtimeVersion": "4.9.0"
   }
 }
