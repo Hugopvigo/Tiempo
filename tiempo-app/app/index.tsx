@@ -13,8 +13,8 @@ import { useMergedAlerts } from "@/hooks/useAlerts";
 import { useCities } from "@/hooks/useCities";
 import { useState, useEffect } from "react";
 import { ChevronDown } from "lucide-react-native";
-import { requestNotificationPermissions, setupNotificationChannel, setBadgeCount, cancelAllAlertNotifications } from "@/services/notifications";
-import { registerBackgroundFetch, unregisterBackgroundFetch } from "@/services/backgroundAlerts";
+import { setBadgeCount } from "@/services/notifications";
+import { useAdaptiveLayout } from "@/hooks/useAdaptiveLayout";
 import { useSettingsStore } from "@/stores/cityStore";
 import { saveWidgetData } from "@/widgets/widgetStorage";
 import { WeatherWidget } from "@/widgets/WeatherWidget";
@@ -37,27 +37,15 @@ export default function HomeScreen() {
   const lunarPhase = useLunarPhase(activeCity.lat, activeCity.lon, weather?.daily);
   const [showCitySelector, setShowCitySelector] = useState(false);
 
+  const { contentMaxWidth, horizontalPadding } = useAdaptiveLayout();
   const condition = weather?.current.condition ?? "clear";
   const iconColor = isDark ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.5)";
 
   useEffect(() => {
-    setupNotificationChannel();
-    if (settings.notifications.enabled) {
-      requestNotificationPermissions().then((granted) => {
-        if (granted) registerBackgroundFetch();
-      }).catch(() => {});
-    } else {
-      unregisterBackgroundFetch();
-      cancelAllAlertNotifications();
-      setBadgeCount(0);
-    }
-  }, [settings.notifications.enabled]);
-
-  useEffect(() => {
     if (alerts.length > 0 && settings.notifications.enabled) {
-      setBadgeCount(alerts.length);
+      setBadgeCount(alerts.length).catch(() => {});
     } else {
-      setBadgeCount(0);
+      setBadgeCount(0).catch(() => {});
     }
   }, [alerts.length, settings.notifications.enabled]);
 
@@ -193,7 +181,13 @@ export default function HomeScreen() {
     <View style={{ flex: 1 }}>
         <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
           <ScrollView
-            contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
+            contentContainerStyle={{
+              padding: horizontalPadding,
+              paddingBottom: 100,
+              width: "100%",
+              maxWidth: contentMaxWidth,
+              alignSelf: "center",
+            }}
             showsVerticalScrollIndicator={false}
             refreshControl={
               <RefreshControl

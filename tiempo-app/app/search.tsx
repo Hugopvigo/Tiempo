@@ -1,6 +1,6 @@
 import { View, TextInput, FlatList, TouchableOpacity, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useState, useCallback, useRef, useEffect, memo } from "react";
+import { useState, useCallback, useRef, useEffect, useMemo, memo } from "react";
 import { useThemeContext, ThemedText } from "@/components/theme";
 import { screenBackground } from "@/constants/theme";
 import { searchCities } from "@/services/openmeteo";
@@ -9,6 +9,7 @@ import { BottomNavBar } from "@/components/ui/BottomNavBar";
 import { useRouter } from "expo-router";
 import { ArrowLeft, Check, Navigation } from "lucide-react-native";
 import { useLocation } from "@/hooks/useLocation";
+import { useAdaptiveLayout } from "@/hooks/useAdaptiveLayout";
 import type { City } from "@/types/weather";
 
 const SearchResultItem = memo(function SearchResultItem({
@@ -58,7 +59,8 @@ export default function SearchScreen() {
   const [searching, setSearching] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const savedIds = new Set(cities.map((c) => c.id));
+  const { contentMaxWidth } = useAdaptiveLayout();
+  const savedIds = useMemo(() => new Set(cities.map((c) => c.id)), [cities]);
 
   useEffect(() => {
     return () => {
@@ -92,11 +94,11 @@ export default function SearchScreen() {
     }, 300);
   }, []);
 
-  const handleSelect = (city: City) => {
+  const handleSelect = useCallback((city: City) => {
     addCity(city);
     setActiveCity(city);
     router.back();
-  };
+  }, [addCity, setActiveCity, router]);
 
   const handleUseLocation = async () => {
     if (locationCity) {
@@ -116,8 +118,22 @@ export default function SearchScreen() {
   const iconColor = isDark ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.5)";
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: isDark ? screenBackground.dark : screenBackground.light }}>
-      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingTop: 8, gap: 12 }}>
+    <SafeAreaView
+      edges={["top", "left", "right"]}
+      style={{ flex: 1, backgroundColor: isDark ? screenBackground.dark : screenBackground.light }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          paddingHorizontal: 16,
+          paddingTop: 8,
+          gap: 12,
+          width: "100%",
+          maxWidth: contentMaxWidth,
+          alignSelf: "center",
+        }}
+      >
         <TouchableOpacity onPress={() => router.back()} hitSlop={8}>
           <ArrowLeft size={24} color={isDark ? "#FFF" : "#000"} />
         </TouchableOpacity>

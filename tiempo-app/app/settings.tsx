@@ -8,6 +8,7 @@ import { SwipeableCityRow } from "@/components/city";
 import { useRouter } from "expo-router";
 import { Moon, Sun, Monitor, Plus, Navigation, Thermometer, Bell, CloudRain, CloudLightning, Snowflake, Wind, ThermometerSun, ThermometerSnowflake, Waves, CloudFog, Key, Palette, CircleDot, Sunrise, Umbrella } from "lucide-react-native";
 import { useLocation } from "@/hooks/useLocation";
+import { useAdaptiveLayout } from "@/hooks/useAdaptiveLayout";
 import { requestNotificationPermissions, setupNotificationChannel, cancelAllAlertNotifications, cancelMorningSummary, setBadgeCount } from "@/services/notifications";
 import { registerBackgroundFetch, unregisterBackgroundFetch } from "@/services/backgroundAlerts";
 import { configureAEMET } from "@/services/aemet";
@@ -19,6 +20,7 @@ export default function SettingsScreen() {
   const { settings, updateSettings } = useSettingsStore();
   const { cities, activeCity, setActiveCity, removeCity, setLocationCity } = useCityStore();
   const { city: locationCity, loading: locationLoading, requestAndSet } = useLocation();
+  const { contentMaxWidth, horizontalPadding } = useAdaptiveLayout();
   const router = useRouter();
 
   const themeOptions: { label: string; value: ThemeMode; icon: any }[] = [
@@ -53,8 +55,19 @@ export default function SettingsScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: isDark ? screenBackground.dark : screenBackground.light }}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 100 }}>
+    <SafeAreaView
+      edges={["top", "left", "right"]}
+      style={{ flex: 1, backgroundColor: isDark ? screenBackground.dark : screenBackground.light }}
+    >
+      <ScrollView
+        contentContainerStyle={{
+          padding: horizontalPadding,
+          paddingBottom: 100,
+          width: "100%",
+          maxWidth: contentMaxWidth,
+          alignSelf: "center",
+        }}
+      >
         <ThemedText style={{ fontSize: 30, fontWeight: "600", marginBottom: 24 }}>
           Ajustes
         </ThemedText>

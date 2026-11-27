@@ -37,6 +37,7 @@ export function BottomNavBar() {
             const color = isActive
               ? (isDark ? textColor.dark : textColor.light)
               : (isDark ? secondaryTextColor.dark : secondaryTextColor.light);
+            const activePillBg = isDark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.08)";
 
             return (
               <TouchableOpacity
@@ -52,7 +53,14 @@ export function BottomNavBar() {
                 activeOpacity={0.6}
                 style={styles.tabItem}
               >
-                <tab.icon size={22} color={color} strokeWidth={isActive ? 2.5 : 2} />
+                <View
+                  style={[
+                    styles.iconPill,
+                    isActive && { backgroundColor: activePillBg },
+                  ]}
+                >
+                  <tab.icon size={20} color={color} strokeWidth={isActive ? 2.4 : 1.9} />
+                </View>
                 <ThemedText style={{ fontSize: 11, color, fontWeight: isActive ? "600" : "400" }}>
                   {tab.label}
                 </ThemedText>
@@ -81,13 +89,23 @@ const styles = StyleSheet.create({
   tabsWrapper: {
     flexDirection: "row",
     alignItems: "stretch",
-    height: 52,
+    height: 54,
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
   },
   // Cada pestaña ocupa su quinto entero: toda el área es pulsable.
   tabItem: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
+    gap: 2,
+  },
+  iconPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 3,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

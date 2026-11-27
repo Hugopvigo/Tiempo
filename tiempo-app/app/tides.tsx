@@ -5,6 +5,7 @@ import { TideChart, TideTable, SeaConditionCard, TideTimesCard } from "@/compone
 import { SeaConditionSkeleton, TideChartSkeleton, TideTableSkeleton } from "@/components/ui/Skeleton";
 import { useTides, useCurrentSeaCondition, useTideDirection, deriveTideForecasts } from "@/hooks/useTides";
 import { useCities } from "@/hooks/useCities";
+import { useAdaptiveLayout } from "@/hooks/useAdaptiveLayout";
 import { isCoastalCity } from "@/utils/coastal";
 import { BottomNavBar } from "@/components/ui/BottomNavBar";
 import { CitySelector } from "@/components/city";
@@ -15,6 +16,7 @@ import type { MarineData, TideForecast } from "@/types/weather";
 export default function TidesScreen() {
   const { isDark } = useThemeContext();
   const { activeCity } = useCities();
+  const { contentMaxWidth, horizontalPadding } = useAdaptiveLayout();
   const coastal = isCoastalCity(activeCity);
   const { data, isLoading, error, refetch, isRefetching } = useTides(
     activeCity.lat,
@@ -40,9 +42,16 @@ export default function TidesScreen() {
   if (!coastal) {
     return (
       <DynamicBackground condition="clear">
-        <SafeAreaView style={{ flex: 1 }}>
+        <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
           <ScrollView
-            contentContainerStyle={{ padding: 16, paddingBottom: 100, flexGrow: 1 }}
+            contentContainerStyle={{
+              padding: horizontalPadding,
+              paddingBottom: 100,
+              flexGrow: 1,
+              width: "100%",
+              maxWidth: contentMaxWidth,
+              alignSelf: "center",
+            }}
           >
             <TouchableOpacity
               onPress={() => setShowCitySelector(true)}
@@ -122,9 +131,15 @@ export default function TidesScreen() {
 
   return (
     <DynamicBackground condition="clear">
-      <SafeAreaView style={{ flex: 1 }}>
+      <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
       <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
+        contentContainerStyle={{
+          padding: horizontalPadding,
+          paddingBottom: 100,
+          width: "100%",
+          maxWidth: contentMaxWidth,
+          alignSelf: "center",
+        }}
         showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
