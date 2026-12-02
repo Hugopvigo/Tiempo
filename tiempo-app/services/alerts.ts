@@ -80,7 +80,7 @@ export function generateAlerts(weather: WeatherData): WeatherAlert[] {
     push("storm", "yellow", "Tormentas previstas en las próximas horas");
   }
 
-  if (weather.current.condition === "fog" || weather.current.visibility < 1000) {
+  if (weather.current.visibility < 1000) {
     push("fog", "yellow", `Visibilidad de ${Math.round(weather.current.visibility)} m`);
   }
 
